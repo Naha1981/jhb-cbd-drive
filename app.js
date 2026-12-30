@@ -19,7 +19,51 @@
   scene.fogDensity = 0.0016;
   scene.fogColor = new S.Color3(0.42, 0.26, 0.21);
 
-  var SUN = new S.Vector3(-0.86, 0.155, 0.32).normalize();
+  /* ---------- real sun position for Johannesburg (NOAA solar position) ---------- */
+  var CBD = { lat: -26.2041, lon: 28.0456 };
+  function solar(lat, lon, d) {
+    var rad = Math.PI / 180;
+    var jd = d.getTime() / 86400000 + 2440587.5, T = (jd - 2451545) / 36525;
+    var L0 = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360;
+    var M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+    var e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+    var C = Math.sin(M * rad) * (1.914602 - T * (0.004817 + 0.000014 * T)) +
+            Math.sin(2 * M * rad) * (0.019993 - 0.000101 * T) + Math.sin(3 * M * rad) * 0.000289;
+    var lam = L0 + C - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136 * T) * rad);
+    var eps0 = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60;
+    var eps = eps0 + 0.00256 * Math.cos((125.04 - 1934.136 * T) * rad);
+    var decl = Math.asin(Math.sin(eps * rad) * Math.sin(lam * rad));
+    var y = Math.pow(Math.tan(eps * rad / 2), 2);
+    var eq = 4 * (y * Math.sin(2 * L0 * rad) - 2 * e * Math.sin(M * rad) +
+             4 * e * y * Math.sin(M * rad) * Math.cos(2 * L0 * rad) -
+             0.5 * y * y * Math.sin(4 * L0 * rad) - 1.25 * e * e * Math.sin(2 * M * rad)) / rad;
+    var utcMin = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+    var tst = (utcMin + eq + 4 * lon) % 1440;
+    var ha = (tst / 4 - 180) * rad;
+    var latR = lat * rad;
+    var cosZ = Math.sin(latR) * Math.sin(decl) + Math.cos(latR) * Math.cos(decl) * Math.cos(ha);
+    var zen = Math.acos(Math.max(-1, Math.min(1, cosZ)));
+    var elev = 90 - zen / rad;
+    var az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(latR) - Math.tan(decl) * Math.cos(latR)) / rad + 180;
+    return { elev: elev, az: az % 360 };
+  }
+  // the sun's place at sunset today: the last moment it is ~2 degrees above the horizon
+  var sunInfo = (function () {
+    var base = new Date();
+    var best = null;
+    for (var m = 15 * 60; m <= 21 * 60; m += 4) {
+      var t = new Date(base.getFullYear(), base.getMonth(), base.getDate(), Math.floor(m / 60), m % 60);
+      var p = solar(CBD.lat, CBD.lon, t);
+      if (!best || Math.abs(p.elev - 2) < Math.abs(best.elev - 2)) { best = { elev: p.elev, az: p.az, at: t }; }
+    }
+    return best;
+  })();
+  var SUN = (function () {
+    var az = sunInfo.az * Math.PI / 180, el = Math.max(2, sunInfo.elev) * Math.PI / 180;
+    var h = Math.cos(el);
+    return new S.Vector3(Math.sin(az) * h, Math.sin(el), -Math.cos(az) * h).normalize();
+  })();
+  window.__sunInfo = sunInfo;
 
   /* ---------- sky ---------- */
   S.Effect.ShadersStore['jhbSkyVertexShader'] =
@@ -622,6 +666,20 @@
   bindBtn('bGas', 'gas'); bindBtn('bBrake', 'brake'); bindBtn('bLeft', 'left'); bindBtn('bRight', 'right');
 
   var aerial = false;
+  var baseFog = 0.0016;
+  var subEl = document.getElementById('sub');
+  var SUBTITLE = subEl.textContent;
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=-26.2041&longitude=28.0456&current=temperature_2m,cloud_cover,wind_speed_10m&timezone=Africa%2FJohannesburg')
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var c = j && j.current;
+      if (!c) return;
+      var cc = c.cloud_cover || 0;
+      baseFog = 0.0012 + (cc / 100) * 0.0014;
+      subEl.textContent = SUBTITLE + ' · ' + Math.round(c.temperature_2m) + '\u00b0C, ' + Math.round(cc) + '% cloud, ' + Math.round(c.wind_speed_10m) + ' km/h wind';
+      window.__weather = c;
+    })
+    .catch(function () { });
 
   /* ---------- street name under the car ---------- */
   var streetEl = document.getElementById('street');
@@ -699,7 +757,7 @@
       var far = new S.Vector3(car.x + fx * 700, 30, car.z + fz * 700);
       camera.setTarget(S.Vector3.Lerp(camera.getTarget(), far, 1 - Math.exp(-dt * 3.4)));
     } else {
-      scene.fogDensity = 0.0016;
+      scene.fogDensity = baseFog;
       var back = 8.6 + Math.abs(car.speed) * 0.12;
       var want2 = new S.Vector3(car.x - fx * back, 3.5 + Math.abs(car.speed) * 0.03, car.z - fz * back);
       camera.position = S.Vector3.Lerp(camera.position, want2, 1 - Math.exp(-dt * 6));
@@ -759,6 +817,8 @@
     get speed() { return car.speed; },
     get fps() { return fpsValue; },
     get quality() { return qualityLevel; },
+    get weather() { return window.__weather || null; },
+    get sun() { return window.__sunInfo ? { elev: +__sunInfo.elev.toFixed(2), az: +__sunInfo.az.toFixed(2), at: __sunInfo.at.toString() } : null; },
     get frameMs() { return +frameMs.toFixed(2); },
     get tris() { return Math.round(scene.getActiveIndices() / 3); },
     get drawCalls() { return engine._drawCalls ? engine._drawCalls.current : null; },
