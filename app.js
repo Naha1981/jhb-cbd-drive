@@ -693,11 +693,13 @@
     // camera
     var camTarget = new S.Vector3(car.x, 1.35, car.z);
     if (aerial) {
-      var want = new S.Vector3(car.x - fx * 210, 400, car.z - fz * 210);
+      scene.fogDensity = 0.00032;
+      var want = new S.Vector3(car.x - fx * 430, 560, car.z - fz * 430);
       camera.position = S.Vector3.Lerp(camera.position, want, 1 - Math.exp(-dt * 3.4));
-      var far = new S.Vector3(car.x + fx * 260, 0, car.z + fz * 260);
+      var far = new S.Vector3(car.x + fx * 700, 30, car.z + fz * 700);
       camera.setTarget(S.Vector3.Lerp(camera.getTarget(), far, 1 - Math.exp(-dt * 3.4)));
     } else {
+      scene.fogDensity = 0.0016;
       var back = 8.6 + Math.abs(car.speed) * 0.12;
       var want2 = new S.Vector3(car.x - fx * back, 3.5 + Math.abs(car.speed) * 0.03, car.z - fz * back);
       camera.position = S.Vector3.Lerp(camera.position, want2, 1 - Math.exp(-dt * 6));
@@ -758,7 +760,7 @@
     get fps() { return fpsValue; },
     get quality() { return qualityLevel; },
     get frameMs() { return +frameMs.toFixed(2); },
-    get tris() { return Math.round(engine.getActiveIndices() / 3); },
+    get tris() { return Math.round(scene.getActiveIndices() / 3); },
     get drawCalls() { return engine._drawCalls ? engine._drawCalls.current : null; },
     get street() { return streetName; },
     get aerial() { return aerial; },
