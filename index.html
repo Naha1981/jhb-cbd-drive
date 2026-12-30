@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141018">
+<title>Johannesburg CBD - Drive</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0d0b12; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  #renderCanvas { width:100%; height:100%; display:block; touch-action:none; outline:none; }
+
+  #hud { position:fixed; inset:0; pointer-events:none; color:#fff; }
+  #title { position:absolute; top:14px; left:16px; }
+  #title h1 { margin:0; font-size:16px; letter-spacing:.16em; text-transform:uppercase; font-weight:600; text-shadow:0 1px 12px rgba(0,0,0,.8); }
+  #title p { margin:4px 0 0; font-size:11px; letter-spacing:.08em; color:#ffb37a; text-shadow:0 1px 8px rgba(0,0,0,.8); }
+
+  #dash { position:absolute; right:16px; bottom:16px; text-align:right; text-shadow:0 1px 10px rgba(0,0,0,.85); }
+  #speed { font-size:34px; font-weight:200; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  #speed span { font-size:12px; letter-spacing:.18em; margin-left:6px; opacity:.65; }
+  #street { font-size:12px; letter-spacing:.1em; text-transform:uppercase; margin-top:6px; color:#ffcfae; opacity:.95; }
+  #fps { font-size:10px; letter-spacing:.12em; opacity:.5; margin-top:4px; font-variant-numeric:tabular-nums; }
+
+  #hint { position:absolute; left:16px; bottom:16px; font-size:11px; line-height:1.7; letter-spacing:.04em; opacity:.62; max-width:46vw; }
+  #credit { position:absolute; left:16px; top:50%; transform:translateY(56px); font-size:9px; letter-spacing:.04em; opacity:.38; }
+  kbd { display:inline-block; border:1px solid rgba(255,255,255,.35); border-radius:3px; padding:0 4px; font:inherit; font-size:10px; }
+
+  #loader { position:fixed; inset:0; background:radial-gradient(120% 90% at 50% 100%, #3a1d18 0%, #120e18 55%, #0a0810 100%); display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; z-index:20; transition:opacity .6s ease; }
+  #loader h2 { font-size:15px; letter-spacing:.3em; text-transform:uppercase; font-weight:500; margin:0 0 14px; opacity:.9; }
+  #loader p { font-size:11px; letter-spacing:.12em; opacity:.55; margin:0; }
+  #bar { width:180px; height:2px; background:rgba(255,255,255,.14); margin:18px 0 0; overflow:hidden; border-radius:2px; }
+  #bar i { display:block; height:100%; width:0%; background:#ff9a5c; transition:width .3s ease; }
+
+  #touch { position:fixed; inset:auto 0 0 0; height:0; display:none; pointer-events:none; }
+  body.touch #touch { display:block; }
+  .pad { position:absolute; bottom:max(22px, env(safe-area-inset-bottom)); display:flex; gap:12px; pointer-events:auto; }
+  .pad.left { left:18px; }
+  .pad.right { right:18px; flex-direction:column; }
+  .btn { width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,.11); border:1px solid rgba(255,255,255,.28); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); color:#fff; font-size:22px; display:flex; align-items:center; justify-content:center; user-select:none; }
+  .btn:active, .btn.on { background:rgba(255,154,92,.55); border-color:rgba(255,180,140,.9); }
+  .btn.wide { width:64px; height:64px; font-size:20px; }
+  @media (max-width:520px) {
+    #hint { display:none; }
+    #title h1 { font-size:13px; }
+    #speed { font-size:28px; }
+    #credit { transform:translateY(46px); }
+  }
+</style>
+</head>
+<body>
+<canvas id="renderCanvas" touch-action="none"></canvas>
+
+<div id="hud">
+  <div id="title">
+    <h1>Johannesburg CBD</h1>
+    <p id="sub">Braamfontein · Marshalltown · Commissioner St</p>
+  </div>
+  <div id="dash">
+    <div id="speed">0<span>KM/H</span></div>
+    <div id="street">&nbsp;</div>
+    <div id="fps">&nbsp;</div>
+  </div>
+  <div id="hint">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to drive<br>
+    <kbd>C</kbd> aerial view &nbsp;·&nbsp; <kbd>R</kbd> reset
+  </div>
+  <div id="credit">Map data © OpenStreetMap contributors (ODbL)</div>
+</div>
+
+<div id="touch">
+  <div class="pad left">
+    <div class="btn" id="bLeft">◀</div>
+    <div class="btn" id="bRight">▶</div>
+  </div>
+  <div class="pad right">
+    <div class="btn wide" id="bGas">▲</div>
+    <div class="btn wide" id="bBrake">▼</div>
+  </div>
+</div>
+
+<div id="loader">
+  <h2>Johannesburg CBD</h2>
+  <p id="lmsg">loading OpenStreetMap data</p>
+  <div id="bar"><i></i></div>
+</div>
+
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script>if(!window.BABYLON){document.write('<script src="https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js"><\/script>');}</script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
